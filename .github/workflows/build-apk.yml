@@ -12,11 +12,18 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Extract project
-        run: unzip -o CRAFTVAULT-Bedrock-Android-Project.zip -d .
+        run: |
+          mkdir project
+          unzip -o CRAFTVAULT-Bedrock-Android-Project.zip -d project
+          cp -R project/app .
+          cp project/build.gradle.kts .
+          cp project/settings.gradle.kts .
+          cp project/gradle.properties .
 
       - uses: actions/setup-java@v4
         with:
@@ -27,10 +34,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: gradle assembleDebug

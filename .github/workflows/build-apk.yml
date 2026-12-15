@@ -2,39 +2,20 @@
 name: Build CRAFTVAULT APK
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
-  workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Android project
-        run: |
-          mkdir -p project
-          unzip -oq CRAFTVAULT-Bedrock-Android-Project.zip -d project
-
-          PROJECT_DIR=$(find project -type f -name settings.gradle.kts -printf '%h\n' | head -n 1)
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Android project files not found."
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Found project at: $PROJECT_DIR"
-
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -42,21 +23,47 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
-      - name: Check Android SDK
+      - name: Extract Android project
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          test -d "$ANDROID_HOME/platforms"
-          ls "$ANDROID_HOME/platforms"
+          mkdir -p project
+          ZIP_FILE=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name "*.zip" -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Project ZIP file not found!"
+            exit 1
+          fi
+
+          unzip -o "$ZIP_FILE" -d project
+
+          PROJECT_DIR=$(find "$GITHUB_WORKSPACE/project" -name "settings.gradle.kts" -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "settings.gradle.kts not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Check and replace Gradle file
+        run: |
+          SOURCE_FILE="$GITHUB_WORKSPACE/app/build.gradle.kts"
+          TARGET_FILE="$PROJECT_DIR/app/build.gradle.kts"
+
+          if [ ! -f "$SOURCE_FILE" ]; then
+            echo "ERROR: Repository app/build.gradle.kts not found!"
+            find "$GITHUB_WORKSPACE/app" -maxdepth 2 -type f
+            exit 1
+          fi
+
+          mkdir -p "$PROJECT_DIR/app"
+          cp "$SOURCE_FILE" "$TARGET_FILE"
+
+          echo "Gradle file successfully copied."
 
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          cp "$GITHUB_WORKSPACE/app/
-          build.gradle.kts" app/
-          build.gradle.kts
           gradle assembleDebug
 
       - name: Upload APK
